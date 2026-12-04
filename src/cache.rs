@@ -145,6 +145,9 @@ pub(crate) async fn write_cache<S: Storage>(
     pad: bool,
 ) -> Result<(), Error<S::Error>> {
     let aligned_length = align_up(cache.len, config.min_read_write_size);
+    if aligned_length == 0 {
+        return Ok(());
+    }
     if aligned_length > cache.len {
         if !pad || aligned_length > cache.size() {
             return Err(Error::Corrupt);
