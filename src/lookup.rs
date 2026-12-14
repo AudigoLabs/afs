@@ -191,6 +191,16 @@ impl<'a> LookupTable<'a> {
         Some(block)
     }
 
+    pub(crate) fn num_unknown(&self) -> u16 {
+        self.values().iter().filter(|&&v| v == value(0, STATE_UNKNOWN)).count() as u16
+    }
+
+    pub(crate) fn next_unknown(&mut self) -> Option<u16> {
+        let block = self.values().iter().position(|&v| v == value(0, STATE_UNKNOWN))? as u16;
+        self.set_free(block, STATE_ERASED);
+        Some(block)
+    }
+
     pub(crate) fn object_blocks(&self, object_id: u16) -> impl Iterator<Item = (u16, u16)> + '_ {
         self.blocks()
             .filter(move |&(_, v)| value_object_id(v) == object_id)

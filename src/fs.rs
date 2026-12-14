@@ -175,8 +175,9 @@ impl<'a, S: Storage, const MAX_OPEN: usize> Afs<'a, S, MAX_OPEN> {
                     }
                 }
                 None => {
-                    let state =
-                        if raw == [0; BLOCK_HEADER_LENGTH as usize] { STATE_MAYBE_ERASED } else { STATE_UNKNOWN };
+                    let is_erased =
+                        raw == [0; BLOCK_HEADER_LENGTH as usize] || raw == [u8::MAX; BLOCK_HEADER_LENGTH as usize];
+                    let state = if is_erased { STATE_MAYBE_ERASED } else { STATE_UNKNOWN };
                     self.lookup.set_free(block, state);
                 }
             }
@@ -356,5 +357,17 @@ impl<'a, S: Storage, const MAX_OPEN: usize> Afs<'a, S, MAX_OPEN> {
             cache::erase(&mut self.storage, &self.config, &mut self.cache, block).await?;
         }
         Ok(())
+    }
+
+    pub fn num_unknown_blocks(&self) -> u16 {
+        self.lookup.num_unknown()
+    }
+
+    pub async fn erase_unknown_block(&mut self) -> Result<bool, Error<S::Error>> {
+        let Some(block) = self.lookup.next_unknown() else {
+            return Ok(false);
+        };
+        cache::erase(&mut self.storage, &self.config, &mut self.cache, block).await?;
+        Ok(true)
     }
 }
