@@ -2,7 +2,7 @@ use std::vec;
 use std::vec::Vec;
 
 use super::expect::Expect;
-use super::storage::{BLOCK_SIZE, CONFIG, MemStorage, TestAfs, block_on, buffer, mount, random_data};
+use super::storage::{BLOCK_SIZE, CONFIG, MemStorage, READ_WRITE_SIZE, TestAfs, block_on, buffer, mount, random_data};
 use crate::{ListCursor, ObjectId, Stream, StreamSet};
 
 struct Fixture {
@@ -642,4 +642,26 @@ fn complete() {
         }
     }
     assert_eq!(f.afs.size(), 18);
+}
+
+#[test]
+fn erase_unknown_blocks() {
+    let mut f = Fixture::new();
+    let foreign = random_data(2 * READ_WRITE_SIZE as usize, 17);
+    for block in [3u64, 9] {
+        f.storage.raw_write(block * BLOCK_SIZE as u64, &foreign);
+    }
+    f.storage.raw_write(5 * BLOCK_SIZE as u64, &[u8::MAX; READ_WRITE_SIZE as usize]);
+    f.remount();
+    assert_eq!(f.afs.num_unknown_blocks(), 2);
+
+    assert!(block_on(f.afs.erase_unknown_block()).unwrap());
+    assert!(block_on(f.afs.erase_unknown_block()).unwrap());
+    assert!(!block_on(f.afs.erase_unknown_block()).unwrap());
+    assert_eq!(f.storage.first_nonzero(0, 5 * BLOCK_SIZE as u64), None);
+    assert_eq!(f.storage.byte(5 * BLOCK_SIZE as u64), u8::MAX);
+    assert_eq!(f.storage.first_nonzero(6 * BLOCK_SIZE as u64, CONFIG.num_blocks as u64 * BLOCK_SIZE as u64), None);
+
+    f.remount();
+    assert_eq!(f.afs.num_unknown_blocks(), 0);
 }
